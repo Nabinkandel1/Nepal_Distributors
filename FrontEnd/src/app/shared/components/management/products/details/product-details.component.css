@@ -1,0 +1,40 @@
+@keyframes slide {
+  0%   { transform: translateX(0%); }
+  20%  { transform: translateX(0%); }
+  25%  { transform: translateX(-100%); }
+  45%  { transform: translateX(-100%); }
+  50%  { transform: translateX(-200%); }
+  70%  { transform: translateX(-200%); }
+  75%  { transform: translateX(-300%); }
+  95%  { transform: translateX(-300%); }
+  100% { transform: translateX(0%); }
+}
+
+/* Attach animation to wrapper */
+.animate-slide {
+  display: flex;
+  width: calc(100% * var(--slide-count));
+  animation: slide 12s infinite;
+}
+
+.slideshow-container {
+  position: relative;
+  width: 100%;
+  height: 300px; /* adjust as needed */
+  overflow: hidden;
+}
+
+.slide-image {
+  position: absolute;
+  top: 0; left: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0;
+  transition: opacity 1s ease-in-out;
+}
+
+.slide-image.active {
+  opacity: 1;
+  z-index: 10;
+}

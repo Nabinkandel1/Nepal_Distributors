@@ -1,0 +1,292 @@
+<!-- ==================================================== -->
+<!-- VIEW A: ACTIVE QUOTATION REQUESTS DASHBOARD          -->
+<!-- ==================================================== -->
+<div class="page-container" *ngIf="!selectedRequest">
+  
+  <!-- Top bar -->
+  <div class="top-nav-bar">
+    <div class="brand-header">
+      <div class="brand-logo">⠿</div>
+      <h2 class="brand-title">Admin Quotations</h2>
+    </div>
+    
+    <div class="top-nav-right">
+      <div class="search-box-wrapper">
+        <span class="search-ico">🔍</span>
+        <input type="text" [(ngModel)]="searchQuery" placeholder="Search ID or Location..." class="top-search-input">
+      </div>
+      <div class="profile-circle">AD</div>
+    </div>
+  </div>
+
+  <div class="dashboard-header">
+    <div class="header-titles">
+      <h2 class="page-title">Active Quotation Requests</h2>
+      <p class="page-subtitle">Review and process pricing for your clients.</p>
+    </div>
+    <div class="filtered-badge">
+      Total Filtered: <strong>{{ filteredRequests.length }}</strong>
+    </div>
+  </div>
+
+  <!-- Filters Row -->
+  <div class="filters-row">
+    <div class="filter-actions-left">
+      <span class="filters-label">
+        <span class="filter-icon">⚙</span> FILTERS
+      </span>
+      <button class="filter-pill-btn" 
+              [class.active]="!showFavoritesOnly" 
+              (click)="showFavoritesOnly = false">
+        Show All
+      </button>
+      <button class="filter-pill-btn fav-btn" 
+              [class.active]="showFavoritesOnly" 
+              (click)="showFavoritesOnly = true">
+        <span class="heart-icon">♥</span> Favorites
+      </button>
+    </div>
+    
+    <div class="filter-actions-right">
+      <span class="pin-icon-filter">📍</span>
+      <select class="location-select" [(ngModel)]="selectedLocation">
+        <option *ngFor="let loc of locations" [value]="loc">{{ loc }}</option>
+      </select>
+    </div>
+  </div>
+
+  <div *ngIf="loading" class="loading-state-container">
+    <p>Fetching requests...</p>
+  </div>
+
+  <!-- Inbox list -->
+  <div class="requests-list" *ngIf="!loading">
+    <div *ngIf="filteredRequests.length === 0" class="empty-state-container">
+      <h3>No matching requests</h3>
+      <p>Try resetting your location filter or search query.</p>
+    </div>
+
+    <!-- Group Cards -->
+    <div *ngFor="let req of filteredRequests" class="request-card" [class.new-accent]="req.isNew">
+      <div class="card-left-section">
+        <!-- Exclamation icon for new, clipboard for viewed -->
+        <div class="status-icon-circle" [class.new-icon]="req.isNew">
+          <span *ngIf="req.isNew">⚠</span>
+          <span *ngIf="!req.isNew">📋</span>
+        </div>
+        
+        <div class="card-meta-details">
+          <div class="card-header-row">
+            <h4 class="request-id">{{ req.orderNumber }}</h4>
+            <span class="badge new-badge" *ngIf="req.isNew">New</span>
+            <span class="badge viewed-badge" *ngIf="!req.isNew">Viewed</span>
+            <span class="badge pending-badge">PENDING</span>
+            
+            <button class="btn-heart-fav" 
+                    [class.favorited]="isFavorited(req.orderNumber)"
+                    (click)="toggleFavorite(req.orderNumber, $event)">
+              ♥
+            </button>
+          </div>
+
+          <!-- Product Tags -->
+          <div class="product-tags-row">
+            <div *ngFor="let item of req.items" class="product-tag-pill">
+              <span class="tag-bullet">▪</span> {{ item.productName }} ({{ item.requestedQuantity }})
+            </div>
+          </div>
+
+          <!-- Bottom details -->
+          <div class="card-footer-row">
+            <span class="time-stamp">
+              <span class="footer-icon">📅</span> {{ req.createdAt | date:'yyyy-MM-dd HH:mm' }}
+            </span>
+            <span class="location-stamp">
+              <span class="footer-icon">📍</span> {{ req.shippingAddress }}
+            </span>
+          </div>
+        </div>
+      </div>
+
+      <div class="card-right-section">
+        <button class="btn-action-quote create-btn" *ngIf="req.isNew" (click)="openPricingEditor(req)">
+          Create Quote →
+        </button>
+        <button class="btn-action-quote update-btn" *ngIf="!req.isNew" (click)="openPricingEditor(req)">
+          Update Quote →
+        </button>
+      </div>
+
+      <!-- Top right close cross -->
+      <button class="card-close-x">✖</button>
+    </div>
+  </div>
+
+</div>
+
+
+<!-- ==================================================== -->
+<!-- VIEW B: QUOTATION PRICING SCREEN                     -->
+<!-- ==================================================== -->
+<div class="page-container" *ngIf="selectedRequest">
+  
+  <div class="pricing-header-row">
+    <div class="pricing-header-left">
+      <div class="back-link-row" (click)="closePricingEditor()">
+        <span class="back-arrow-pricing">←</span> Back to Dashboard
+      </div>
+      <div class="pricing-title-row">
+        <h2 class="pricing-title">Quotation Pricing</h2>
+        <span class="heart-icon-pricing">♥</span>
+        <p class="pricing-subtitle">Pricing for Request <span class="req-highlight">{{ selectedRequest.orderNumber }}</span></p>
+      </div>
+    </div>
+    
+    <button class="btn-save-draft">Save Draft</button>
+  </div>
+
+  <!-- Banner details -->
+  <div class="delivery-banner">
+    <div class="banner-col">
+      <span class="banner-label">DELIVERY LOCATION</span>
+      <span class="banner-val">📍 {{ selectedRequest.shippingAddress }}</span>
+    </div>
+    <div class="banner-col border-left-banner">
+      <span class="banner-label">QUOTE EXPIRY DATE</span>
+      <div class="banner-val-expiry">
+        <span class="calendar-icon">📅</span>
+        <input type="date" [(ngModel)]="quoteExpiryDate" class="expiry-date-input">
+      </div>
+    </div>
+  </div>
+
+  <!-- Pricing form layout -->
+  <div class="pricing-editor-grid">
+    
+    <!-- LEFT SIDE: PRODUCTS TABLE & CARDS -->
+    <div class="editor-left-panel">
+      
+      <!-- Table card -->
+      <div class="card table-card-editor">
+        <table class="pricing-table">
+          <thead>
+            <tr>
+              <th>PRODUCT DETAILS</th>
+              <th width="100px">QUANTITY</th>
+              <th width="160px">UNIT RATE (RS.)</th>
+              <th width="90px">VAT (13%)</th>
+              <th width="120px">SUBTOTAL</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let item of selectedRequest.items">
+              <td>
+                <div class="pricing-product-info">
+                  <span class="pricing-product-name">{{ item.productName }}</span>
+                  <span class="pricing-category-badge">{{ item.categoryName || 'FASTENERS' | uppercase }}</span>
+                </div>
+              </td>
+              <td>
+                <span class="pricing-qty-text">{{ item.requestedQuantity }} {{ item.unit || 'pcs' }}</span>
+              </td>
+              <td>
+                <div class="input-currency-wrapper">
+                  <span class="currency-prefix">Rs.</span>
+                  <input type="number" [(ngModel)]="item.unitRate" min="0" placeholder="0.00" class="rate-input-field">
+                </div>
+              </td>
+              <td class="text-center">
+                <input type="checkbox" [(ngModel)]="item.hasVat" class="vat-checkbox-field">
+              </td>
+              <td>
+                <span class="pricing-subtotal-val">Rs. {{ getItemSubtotal(item) | number:'1.2-2' }}</span>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Small cards row -->
+      <div class="totals-pill-row">
+        <div class="card value-card">
+          <div class="value-card-inner">
+            <div class="check-icon-box">✓</div>
+            <div class="value-text-group">
+              <span class="value-card-label">BASE VALUE</span>
+              <h4 class="value-card-amount">Rs. {{ baseValue | number:'1.0-0' }}</h4>
+            </div>
+          </div>
+        </div>
+
+        <div class="card value-card">
+          <div class="value-card-inner">
+            <div class="doc-icon-box">📄</div>
+            <div class="value-text-group">
+              <span class="value-card-label">TOTAL VAT</span>
+              <h4 class="value-card-amount">Rs. {{ totalVat | number:'1.2-2' }}</h4>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Shipping charge card -->
+      <div class="card shipping-charge-card">
+        <div class="shipping-card-left">
+          <div class="truck-icon-circle">🚚</div>
+          <div class="shipping-text-group">
+            <span class="shipping-label">ADD SHIPPING CHARGE</span>
+            <p class="shipping-subtext">Flat rate for the whole order</p>
+          </div>
+        </div>
+        <div class="input-currency-wrapper width-180">
+          <span class="currency-prefix">Rs.</span>
+          <input type="number" [(ngModel)]="deliveryCharge" min="0" placeholder="0.00" class="rate-input-field">
+        </div>
+      </div>
+
+      <!-- Notes/Terms card -->
+      <div class="card notes-editor-card">
+        <label class="form-label">Extra Terms / Notes</label>
+        <textarea [(ngModel)]="notes" placeholder="Write additional terms, delivery timelines, etc..." class="form-control" rows="3"></textarea>
+      </div>
+
+    </div>
+
+    <!-- RIGHT SIDE: SUMMARY purple calculations card -->
+    <div class="editor-right-panel">
+      
+      <!-- Calculator card -->
+      <div class="purple-calculation-card">
+        <div class="calc-card-header">
+          <span class="calc-label-header">FINAL CALCULATION</span>
+          <span class="calc-icon-header">🧮</span>
+        </div>
+        
+        <div class="calc-rows-group">
+          <div class="calc-row">
+            <span class="calc-row-label">Subtotal & Tax</span>
+            <span class="calc-row-val">Rs. {{ baseValue + totalVat | number:'1.0-0' }}</span>
+          </div>
+          <div class="calc-row">
+            <span class="calc-row-label">Shipping</span>
+            <span class="calc-row-val">Rs. {{ deliveryCharge || 0 | number:'1.0-0' }}</span>
+          </div>
+        </div>
+
+        <div class="calc-divider"></div>
+
+        <div class="calc-grand-total-row">
+          <span class="grand-label">GRAND TOTAL</span>
+          <h2 class="grand-amount">Rs. {{ grandTotal | number:'1.2-2' }}</h2>
+        </div>
+
+        <button class="btn-submit-final-quote" (click)="submitFinalQuote()" [disabled]="submitting">
+          {{ submitting ? 'Submitting...' : 'SUBMIT FINAL QUOTE' }}
+        </button>
+      </div>
+
+    </div>
+
+  </div>
+
+</div>
